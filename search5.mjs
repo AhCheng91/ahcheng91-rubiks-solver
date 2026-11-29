@@ -202,76 +202,73 @@ export function makeExactSolver(tab) {
   }
 
   /**
-   * Shortest solution this search reaches within `nodeBudget` nodes. A quick two-phase answer sets an
-   * upper bound; each target total below it is searched exactly, nearest first, until one is shown to
-   * hold no answer within the budget left.
+   * Improving search: phase 1 walks to the G1 subgroup (depth limit rising), and at every boundary it
+   * reaches phase 2 looks for the shortest answer that would beat the best so far. Budgets are node
+   * counts, so the answer is the same on every run.
    */
-  function solve(cube, nodeBudget = 5000000, maxTotal = 22) {
+  function solve(cube, nodeBudget = 3000000, maxDepth = 12) {
     nodes = 0;
     budget = nodeBudget;
     found = null;
-    load(cube);
-    const lb = Math.max(dTS[twist * 495 + slice], dFS[flip * 495 + slice], 1);
-    const seed = quick(cube);
-    let upper = seed ? seed.length : maxTotal + 1;
-    let best = seed;
-    for (let T = upper - 1; T >= lb; T -= 1) {
-      const perT = budget;
-      let hit = null;
-      const order = [];
-      const mode = process.env.D1ORDER ?? 'mid';
-      if (mode === 'deep') {
-        for (let d1 = Math.min(T, 13); d1 >= Math.max(0, T - 18); d1 -= 1) order.push(d1);
-      } else if (mode === 'shallow') {
-        for (let d1 = Math.max(0, T - 18); d1 <= Math.min(T, 13); d1 += 1) order.push(d1);
-      } else {
-        const mid = Math.max(0, Math.min(13, Math.floor(T * 0.55)));
-        for (let k = 0; k <= 26; k += 1) {
-          const d1 = mid + (k % 2 === 0 ? k / 2 : -(k + 1) / 2);
-          if (d1 >= 0 && d1 <= Math.min(T, 13) && T - d1 <= 18 && !order.includes(d1)) order.push(d1);
-        }
-      }
-      let remaining = order.length;
-      for (const d1 of order) {
-        const saveBudget = budget;
-        const slice = Math.max(400000, Math.floor((budget - nodes) / Math.max(1, remaining)));
-        budget = Math.min(perT, nodes + slice);
-        remaining -= 1;
-        load(cube);
-        outPath.length = 0;
-        const p2Limit = T - d1;
-        curDepth = d1;
-        if (p1(d1, -1, p2Limit)) hit = found;
-        budget = saveBudget;
-        if (hit) break;
-        if (nodes > perT) break;
-        if (nodes > budget) { budget = saveBudget; continue; }
-      }
-      if (hit) {
-        best = hit;
-      } else if (nodes >= perT) {
-        break; // the budget for this length ran out: no proof, keep the best so far
-      }
+    outPath.best = null;
+    let best = null;
+    for (let d = 1; d <= maxDepth; d += 1) {
+      load(cube);
+      outPath.length = 0;
+      curDepth = d;
+      walk(d, -1, 0, best);
+      if (outPath.best) best = outPath.best;
+      if (best !== null && best.length <= 16) break;
       if (nodes > budget) break;
     }
     return { moves: best, nodes, len: best ? best.length : 0 };
   }
 
-  // a plain two-phase answer: phase 1 to the first G1 boundary, phase 2 shortest from there
-  function quick(cube) {
-    load(cube);
-    const saveBudget = budget;
-    budget = nodes + 120000;
-    let out = null;
-    for (let d1 = 0; d1 <= 12 && !out; d1 += 1) {
-      load(cube);
-      outPath.length = 0;
-      curDepth = d1;
-      if (p1(d1, -1, 18)) out = found;
-      if (nodes > budget) break;
+  function walk(depthLeft, lf, depthUsed, bestIn) {
+    if (found === null && bestIn !== null) found = bestIn;
+    if (twist === 0 && flip === 0 && slice === 0) {
+      enterG1();
+      const a = dCpSp[qcp * 24 + qsp];
+      const b = dEpSp[qep * 24 + qsp];
+      const h = a > b ? a : b;
+      const room = (found === null ? 22 : found.length - 1) - depthUsed;
+      for (let L = h; L <= Math.min(room, 18); L += 1) {
+        enterG1();
+        p2path.length = 0;
+        if (p2(L, lf)) {
+          found = outPath.concat(p2path);
+          outPath.best = found;
+          break;
+        }
+        if (nodes > budget) return;
+      }
+      return;
     }
-    budget = saveBudget;
-    return out;
+    if (depthLeft === 0) return;
+    const a0 = dTS[twist * 495 + slice];
+    const b0 = dFS[flip * 495 + slice];
+    if ((a0 > b0 ? a0 : b0) > depthLeft) return;
+    nodes += 1;
+    if (nodes > budget) return;
+    for (let m = 0; m < 18; m += 1) {
+      const f = FACE[m];
+      if (f === lf) continue;
+      if (lf >= 0 && f % 3 === lf % 3 && f < lf) continue;
+      const ot = twist;
+      const of = flip;
+      const os = slice;
+      const oc = cpIdx;
+      apply(m, depthUsed);
+      outPath.push(m);
+      walk(depthLeft - 1, f, depthUsed + 1, found);
+      outPath.pop();
+      undo(m, depthUsed);
+      twist = ot;
+      flip = of;
+      slice = os;
+      cpIdx = oc;
+      if (nodes > budget) return;
+    }
   }
 
   return { solve };
