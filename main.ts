@@ -3,10 +3,11 @@
 //
 // A cube is read from /input/<id>/cube.txt (Kociemba's facelet order) and answered as a move string
 // in /output/<id>/solution.txt. The solver is two-phase: the pruning tables are built once (about a
-// second), then every cube gets exact-length phase-1 searches for d1 = 12, 13 and a truncated 14:
-// phase 1 walks to G1 in exactly d1 moves and every G1 leaf runs an exact phase-2 search for a total
-// that beats the best so far. A long phase 1 leaves a short, cheap phase 2, so those passes find the
-// short answers; the budget left after them is spent sampling d1 = 14.
+// second), then every cube gets exact-length phase-1 searches for d1 = 12 and 13: phase 1 walks to
+// G1 in exactly d1 moves and every G1 leaf runs an exact phase-2 search for a total that beats the
+// best so far. A long phase 1 leaves a short, cheap phase 2, so those passes find the short answers.
+// Once a cube is answered in 17 moves or fewer the deeper passes are skipped: that answer is close to
+// the best this search can reach, and the wall is the wall.
 //
 // Every budget below is a node count, never a clock reading: two runs of the same set answer byte
 // for byte the same, and the wall is spent by work rather than by time.
@@ -21,12 +22,12 @@ const OUTPUT = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // Nodes for the whole set. This search runs about two million nodes a second against a 60 s wall for
 // all ten cubes; a cube whose answer comes cheap hands its leftover nodes to the cubes after it.
-const SET_NODES = 80_000_000;
+const SET_NODES = 75_000_000;
 const PER_CUBE_FLOOR = 4_000_000;
-const PASSES = [12, 13, 14];
+const PASSES = [12, 13];
 
 const tables = buildTables();
-const solver = makeSolver(tables);
+const solver = makeSolver(tables, { skipAt: 17 });
 
 const ids = readdirSync(INPUT).filter((name) => !name.startsWith('.')).sort();
 let left = SET_NODES;

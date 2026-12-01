@@ -212,6 +212,7 @@ export function makeSolver(tab, options = {}) {
     for (let k = 0; k < passes.length; k += 1) {
       const d1 = passes[k];
       if (best !== null && d1 >= best) continue;
+      if (options.skipAt !== undefined && best !== null && best <= options.skipAt && k > 0) continue;
       d1now = d1;
       p1(t0, f0, s0, d1, -1);
       if (aborted) break;
