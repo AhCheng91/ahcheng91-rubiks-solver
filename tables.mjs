@@ -143,6 +143,25 @@ export function buildTables(verbose = false) {
       }
     }
   }
+  // (twist, flip) table: a third bound for phase 1, twice the pruning for half a second of build.
+  const dTF = new Uint8Array(2187 * 2048).fill(255);
+  {
+    const queue = new Int32Array(2187 * 2048);
+    let head = 0;
+    let tail = 0;
+    dTF[0] = 0;
+    queue[tail++] = 0;
+    while (head < tail) {
+      const st = queue[head++];
+      const t = (st / 2048) | 0;
+      const f = st - t * 2048;
+      const d = dTF[st] + 1;
+      for (let m = 0; m < N; m += 1) {
+        const ns = twistMove[t * N + m] * 2048 + flipMove[f * N + m];
+        if (dTF[ns] === 255) { dTF[ns] = d; queue[tail++] = ns; }
+      }
+    }
+  }
   const t1 = Date.now();
   const cpMove = new Uint16Array(40320 * N);
   const ep8Move = new Uint16Array(40320 * N);
@@ -214,7 +233,7 @@ export function buildTables(verbose = false) {
   }
   return {
     twistMove, flipMove, sliceMove, cpMove, ep8Move, spMove,
-    dTS: a.dist, dFS: b.dist, dCpSp: c.dist, dEpSp: d.dist,
+    dTS: a.dist, dFS: b.dist, dCpSp: c.dist, dEpSp: d.dist, dTF, SLICE_INDEX,
     timing: { coords: t1 - t0, permMoves: t2 - t1, bfs: t3 - t2 },
   };
 }
