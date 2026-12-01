@@ -208,8 +208,10 @@ export function makeSolver(tab, options = {}) {
     const t0 = t;
     const f0 = fl;
     const s0 = SLICE_INDEX[m2];
-    for (let d1 = maxD1; d1 >= minD1; d1 -= 1) {
-      if (best !== null && d1 >= best) break;
+    const passes = Array.isArray(maxD1) ? maxD1 : (() => { const a = []; for (let d = maxD1; d >= minD1; d -= 1) a.push(d); return a; })();
+    for (let k = 0; k < passes.length; k += 1) {
+      const d1 = passes[k];
+      if (best !== null && d1 >= best) continue;
       d1now = d1;
       p1(t0, f0, s0, d1, -1);
       if (aborted) break;

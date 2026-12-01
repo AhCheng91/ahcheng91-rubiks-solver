@@ -3,9 +3,10 @@
 //
 // A cube is read from /input/<id>/cube.txt (Kociemba's facelet order) and answered as a move string
 // in /output/<id>/solution.txt. The solver is two-phase: the pruning tables are built once (about a
-// second), then every cube gets an exact-length phase-1 search that walks to G1 in exactly d1 moves
-// and, at each G1 leaf, an exact phase-2 search for a total that beats the best so far. d1 runs
-// from 13 down to 6, so the long-phase-1 / short-phase-2 answers are tried before the reverse.
+// second), then every cube gets exact-length phase-1 searches for d1 = 12, 13 and a truncated 14:
+// phase 1 walks to G1 in exactly d1 moves and every G1 leaf runs an exact phase-2 search for a total
+// that beats the best so far. A long phase 1 leaves a short, cheap phase 2, so those passes find the
+// short answers; the budget left after them is spent sampling d1 = 14.
 //
 // Every budget below is a node count, never a clock reading: two runs of the same set answer byte
 // for byte the same, and the wall is spent by work rather than by time.
@@ -20,9 +21,9 @@ const OUTPUT = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // Nodes for the whole set. This search runs about two million nodes a second against a 60 s wall for
 // all ten cubes; a cube whose answer comes cheap hands its leftover nodes to the cubes after it.
-const SET_NODES = 90_000_000;
-const PER_CUBE_FLOOR = 5_000_000;
-const MAX_D1 = 13;
+const SET_NODES = 80_000_000;
+const PER_CUBE_FLOOR = 4_000_000;
+const PASSES = [12, 13, 14];
 
 const tables = buildTables();
 const solver = makeSolver(tables);
@@ -35,7 +36,7 @@ for (let index = 0; index < ids.length; index += 1) {
   const cube = Cube.fromFacelets(readFileSync(join(INPUT, id, 'cube.txt'), 'utf8').trim());
   let text = '';
   if (cube !== null) {
-    const result = solver.solve(cube, share, MAX_D1, 0);
+    const result = solver.solve(cube, share, PASSES, 0);
     left -= Math.min(share, result.nodes);
     if (result.moves !== null) text = result.moves.map(moveName).join(' ');
   } else {
